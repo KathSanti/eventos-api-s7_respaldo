@@ -10,23 +10,24 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtGrantedAuthoritiesConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-// Validar token de Entra ID (Azure AD) en cada request, y activar @PreAuthorize en los controllers
+// Valida el token de Entra ID en cada petición y activa @PreAuthorize en los controllers
 @Configuration
-@EnableMethodSecurity  
+@EnableMethodSecurity
 public class SecurityConfig {
 
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
         http
-            .csrf(csrf -> csrf.disable())   // API sin sesiones ni formularios trabaja solo con tokens
+            .csrf(csrf -> csrf.disable())   // API sin sesiones ni formularios: trabaja solo con tokens
             .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
             .authorizeHttpRequests(auth -> auth
-                .anyRequest().authenticated())                                 // todo lo demás pide token
+                .requestMatchers("/salud", "/error").permitAll()   // lo usa GitHub Actions
+                .anyRequest().authenticated())                    // el resto de las rutas pide token
             .oauth2ResourceServer(oauth -> oauth.jwt(Customizer.withDefaults()));
         return http.build();
     }
 
-    //Extracción de roles desde el claim "roles" del token de Entra ID
+    // Extrae los roles desde el claim "roles" del token de Entra ID
     @Bean
     JwtAuthenticationConverter jwtAuthenticationConverter() {
         JwtGrantedAuthoritiesConverter roles = new JwtGrantedAuthoritiesConverter();
