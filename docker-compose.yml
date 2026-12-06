@@ -1,10 +1,9 @@
 # =====================================================================
 #  Docker Compose para TU COMPUTADOR (desarrollo local).
-#  Levanta la base de datos de ms-compras (MySQL) y el microservicio.
+#  Levanta las 2 bases de datos (MySQL), RabbitMQ y ms-compras.
 #
-#  Uso:      cp .env.example .env      (completa las 3 variables ENTRA_*)
+#  Uso:      cp .env.example .env      (completa las variables)
 #            docker compose up --build
-#  Solo BD:  docker compose up -d mysql-compras   (y corres ms-compras desde el IDE)
 #  Detener:  docker compose down        (con -v borras también los datos)
 # =====================================================================
 name: eventos-s7-local
@@ -30,25 +29,67 @@ services:
     volumes:
       - compras_data:/var/lib/mysql
 
+  # Base de datos de ms-resumenes
+  mysql-resumenes:
+    image: mysql:8.4
+    environment:
+      MYSQL_DATABASE: resumenes_db
+      MYSQL_USER: resumenes_app
+      MYSQL_PASSWORD: ${DB_RESUMENES_PASSWORD:-clave-local-456}
+      MYSQL_RANDOM_ROOT_PASSWORD: "yes"
+    ports:
+      - "3307:3306"   # 3307 afuera para no chocar con mysql-compras
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+    volumes:
+      - resumenes_data:/var/lib/mysql
+
+  # Cola de mensajes
+  rabbitmq:
+    image: rabbitmq:4-management
+    hostname: rabbitmq            # nombre fijo: RabbitMQ guarda sus datos con este nombre
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD}
+    ports:
+      - "5672:5672"     # AMQP: por aquí se conectan las apps
+      - "15672:15672"   # panel web
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+      start_period: 20s
+
   ms-compras:
     build: ./ms-compras
     depends_on:
       mysql-compras:
         condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
     environment:
-      DB_HOST: mysql-compras          # nombre del servicio de arriba (red interna de Docker)
+      DB_HOST: mysql-compras          # nombre del servicio (red interna de Docker)
       DB_NAME: compras_db
       DB_USER: compras_app
-      DB_PASSWORD: ${DB_PASSWORD:-clave-local-123}
-      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER en .env}
-      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI en .env}
-      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE en .env}
+      DB_PASSWORD: ${DB_PASSWORD:-clave-local-123}   # la misma que usa mysql-compras
+      ENTRA_ISSUER: ${ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      RABBITMQ_HOST: rabbitmq         # nombre del servicio, no localhost
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
     ports:
       - "8081:8081"
 
   # -------------------------------------------------------------------
-  # SPRINT SEMANA 7: agregar los servicios "rabbitmq" y "ms-resumenes"
+  # SPRINT SEMANA 7: aquí se agrega "ms-resumenes" (puerto 8082)
   # -------------------------------------------------------------------
 
 volumes:
   compras_data:
+  resumenes_data:
