@@ -9,9 +9,11 @@ import java.util.Locale;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.duoc.mscompras.dto.BoletaMensaje;
 import com.duoc.mscompras.dto.CompraRequest;
 import com.duoc.mscompras.dto.CompraResponse;
 import com.duoc.mscompras.exception.ApiException;
+import com.duoc.mscompras.messaging.BoletaProducer;
 import com.duoc.mscompras.model.Compra;
 import com.duoc.mscompras.model.Evento;
 import com.duoc.mscompras.repository.CompraRepository;
@@ -32,6 +34,7 @@ public class CompraService {
 
     private final CompraRepository compraRepository;
     private final EventoRepository eventoRepository;
+    private final BoletaProducer boletaProducer;
 
     // Reservar entradas: genera el RESUMEN DE COMPRA (la boleta)
     @Transactional
@@ -61,8 +64,8 @@ public class CompraService {
 
         Compra guardada = compraRepository.save(compra);
 
-        // SPRINT SEMANA 7 (RabbitMQ): aquí el productor enviará la boleta a la cola,
-        // justo después de guardar la compra. Ver el plan de trabajo.
+        // Envía la boleta a RabbitMQ (ms-resumenes la guardará en su BD)
+        boletaProducer.enviar(BoletaMensaje.desde(guardada));
 
         return CompraResponse.desde(guardada);
     }
