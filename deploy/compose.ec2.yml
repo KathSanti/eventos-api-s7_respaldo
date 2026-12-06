@@ -1,0 +1,35 @@
+# =====================================================================
+#  Docker Compose para la EC2 (lo copia y ejecuta GitHub Actions).
+#  No construye nada: baja las imágenes ya publicadas en Docker Hub.
+#
+#  Las variables las escribe el workflow en ~/eventos-microservicios/.env (permisos 600),
+#  a partir de los Secrets y Variables de GitHub.
+# =====================================================================
+# Mismo nombre y carpeta que la semana 5: así reemplaza los contenedores viejos
+# (--remove-orphans apaga el ms-resumenes de S3, que ya no se usa)
+name: eventos-ms
+
+services:
+
+  ms-compras:
+    image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-compras:${IMAGE_TAG:-latest}
+    container_name: ms-compras
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_HOST: ${DB_HOST:?Falta DB_HOST (endpoint de RDS)}
+      DB_PORT: ${DB_PORT:-3306}
+      DB_NAME: ${DB_NAME:-compras_db}
+      DB_USER: ${DB_USER:?Falta DB_USER}
+      DB_PASSWORD: ${DB_PASSWORD:?Falta DB_PASSWORD}
+      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
+      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:MaxMetaspaceSize=128m"   # para que quepan 2 apps + RabbitMQ
+    ports:
+      - "8081:8081"
+
+  # -------------------------------------------------------------------
+  # SPRINT SEMANA 7: aquí se agregan "rabbitmq" (SIN publicar el puerto 5672)
+  # y "ms-resumenes" (puerto 8082)
+  # -------------------------------------------------------------------
