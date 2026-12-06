@@ -54,7 +54,10 @@
 			<scope>runtime</scope>
 		</dependency>
 
-		<!-- SPRINT SEMANA 7: aquí se agrega spring-boot-starter-amqp (RabbitMQ) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-amqp</artifactId>
+		</dependency>
 
 		<dependency>
 			<groupId>org.projectlombok</groupId>
