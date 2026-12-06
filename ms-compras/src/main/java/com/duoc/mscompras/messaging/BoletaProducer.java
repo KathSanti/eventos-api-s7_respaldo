@@ -18,6 +18,7 @@ public class BoletaProducer {
 
     private final RabbitTemplate rabbitTemplate;   
 
+    // Envía la boleta al exchange; la routing key decide a qué cola llega
     public void enviar(BoletaMensaje boleta) {
         rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.ROUTING_KEY, boleta);
         log.info("Boleta N° {} enviada a la cola {}", boleta.numeroResumen(), RabbitMQConfig.COLA);

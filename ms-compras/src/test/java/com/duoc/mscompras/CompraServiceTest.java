@@ -24,6 +24,7 @@ import org.springframework.http.HttpStatus;
 import com.duoc.mscompras.dto.CompraRequest;
 import com.duoc.mscompras.dto.CompraResponse;
 import com.duoc.mscompras.exception.ApiException;
+import com.duoc.mscompras.messaging.BoletaProducer;
 import com.duoc.mscompras.model.Compra;
 import com.duoc.mscompras.model.Evento;
 import com.duoc.mscompras.repository.CompraRepository;
@@ -171,6 +172,19 @@ class CompraServiceTest {
 
         assertThat(compra.isActiva()).isFalse();
         verify(compraRepository).save(compra);
+    }
+
+    @Mock
+    private BoletaProducer boletaProducer;
+
+    @Test
+    void alComprarSeEnviaLaBoletaALaCola() {
+        when(eventoRepository.findByNombreIgnoreCase("Rock Fest")).thenReturn(Optional.of(evento("Rock Fest", true)));
+        when(compraRepository.save(any(Compra.class))).thenAnswer(inv -> inv.getArgument(0));
+
+        compraService.comprar(new CompraRequest("Ana", "ana@correo.cl", "Rock Fest", 2), ANA);
+
+        verify(boletaProducer).enviar(argThat(b -> "oid-ana".equals(b.usuarioId()) && b.cantidad() == 2));
     }
 
     // ---------- Datos de prueba ----------
