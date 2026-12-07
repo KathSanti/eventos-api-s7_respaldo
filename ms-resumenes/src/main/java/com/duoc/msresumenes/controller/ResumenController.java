@@ -1,6 +1,7 @@
 package com.duoc.msresumenes.controller;
 
 import java.util.List;
+import java.util.Map;
 
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,6 +23,12 @@ import lombok.RequiredArgsConstructor;
 public class ResumenController {
 
     private final ResumenService resumenService;
+
+    @GetMapping("/salud")
+    public Map<String, Object> salud() {
+        return Map.of("estado", "OK", "servicio", "ms-resumenes");
+    }
+    
 
     @GetMapping
     @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN')")
