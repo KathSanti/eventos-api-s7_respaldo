@@ -1,20 +1,44 @@
 # =====================================================================
 #  Docker Compose para la EC2 (lo copia y ejecuta GitHub Actions).
 #  No construye nada: baja las imágenes ya publicadas en Docker Hub.
+#  RabbitMQ es la imagen oficial: tampoco se construye.
 #
-#  Las variables las escribe el workflow en ~/eventos-microservicios/.env (permisos 600),
-#  a partir de los Secrets y Variables de GitHub.
+#  Las variables las escribe el workflow en ~/eventos-microservicios/.env
+#  (permisos 600), a partir de los Secrets y Variables de GitHub.
 # =====================================================================
+
 # Mismo nombre y carpeta que la semana 5: así reemplaza los contenedores viejos
-# (--remove-orphans apaga el ms-resumenes de S3, que ya no se usa)
 name: eventos-ms
 
 services:
 
+  # Cola de mensajes. El 5672 NO se publica: solo lo ven los contenedores de esta red.
+  # El panel (15672) queda solo en 127.0.0.1 de la EC2: se abre con un túnel SSH.
+  rabbitmq:
+    image: rabbitmq:4-management
+    container_name: rabbitmq
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:?Falta RABBITMQ_USER}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Falta RABBITMQ_PASSWORD}
+    ports:
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 30s
+
+  # PRODUCTOR: eventos y compras (BD compras_db en RDS)
   ms-compras:
     image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-compras:${IMAGE_TAG:-latest}
     container_name: ms-compras
     restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
     environment:
       SPRING_PROFILES_ACTIVE: prod
       DB_HOST: ${DB_HOST:?Falta DB_HOST (endpoint de RDS)}
@@ -25,11 +49,34 @@ services:
       ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
       ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
       ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
-      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:MaxMetaspaceSize=128m"   # para que quepan 2 apps + RabbitMQ
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:MaxMetaspaceSize=128m"
     ports:
       - "8081:8081"
 
-  # -------------------------------------------------------------------
-  # SPRINT SEMANA 7: aquí se agregan "rabbitmq" (SIN publicar el puerto 5672)
-  # y "ms-resumenes" (puerto 8082)
-  # -------------------------------------------------------------------
+  # CONSUMIDOR: guarda los resúmenes (BD resumenes_db en RDS)
+  ms-resumenes:
+    image: ${DOCKERHUB_USERNAME:?Falta DOCKERHUB_USERNAME}/eventos-ms-resumenes:${IMAGE_TAG:-latest}
+    container_name: ms-resumenes
+    restart: unless-stopped
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      SPRING_PROFILES_ACTIVE: prod
+      DB_RESUMENES_HOST: ${DB_RESUMENES_HOST:?Falta DB_RESUMENES_HOST (endpoint de RDS)}
+      DB_RESUMENES_PORT: ${DB_RESUMENES_PORT:-3306}
+      DB_RESUMENES_NAME: ${DB_RESUMENES_NAME:-resumenes_db}
+      DB_RESUMENES_USER: ${DB_RESUMENES_USER:?Falta DB_RESUMENES_USER}
+      DB_RESUMENES_PASSWORD: ${DB_RESUMENES_PASSWORD:?Falta DB_RESUMENES_PASSWORD}
+      ENTRA_ISSUER: ${ENTRA_ISSUER:?Falta ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI:?Falta ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE:?Falta ENTRA_AUDIENCE}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+      JAVA_TOOL_OPTIONS: "-Xmx384m -XX:MaxMetaspaceSize=128m"
+    ports:
+      - "8082:8082"
