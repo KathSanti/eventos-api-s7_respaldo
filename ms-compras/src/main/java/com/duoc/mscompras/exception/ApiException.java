@@ -1,4 +1,4 @@
-package com.duoc.resumenes.exception;
+package com.duoc.mscompras.exception;
 
 import org.springframework.http.HttpStatus;
 
