@@ -24,12 +24,6 @@ public class ResumenController {
 
     private final ResumenService resumenService;
 
-    @GetMapping("/salud")
-    public Map<String, Object> salud() {
-        return Map.of("estado", "OK", "servicio", "ms-resumenes");
-    }
-    
-
     @GetMapping
     @PreAuthorize("hasAnyRole('CLIENTE', 'ADMIN')")
     public List<ResumenResponse> listar(@AuthenticationPrincipal Jwt jwt) {
