@@ -1,9 +1,9 @@
 # =====================================================================
 #  Docker Compose para TU COMPUTADOR (desarrollo local).
-#  Levanta las 2 bases de datos (MySQL), RabbitMQ y ms-compras.
+#  Levanta las 2 bases de datos (MySQL), RabbitMQ y los 2 microservicios.
 #
 #  Uso:      cp .env.example .env      (completa las variables)
-#            docker compose up --build
+#            docker compose up -d --build
 #  Detener:  docker compose down        (con -v borras también los datos)
 # =====================================================================
 name: eventos-s7-local
@@ -19,7 +19,7 @@ services:
       MYSQL_PASSWORD: ${DB_PASSWORD:-clave-local-123}
       MYSQL_RANDOM_ROOT_PASSWORD: "yes"
     ports:
-      - "3306:3306"   # para conectarte desde el IDE o MySQL Workbench
+      - "3306:3306"   # si el 3306 está ocupado en tu Mac, usa "3308:3306"
     healthcheck:
       test: ["CMD-SHELL", "mysqladmin ping -h 127.0.0.1 -u\"$$MYSQL_USER\" -p\"$$MYSQL_PASSWORD\" --silent"]
       interval: 5s
@@ -65,6 +65,7 @@ services:
       retries: 10
       start_period: 20s
 
+  # Microservicio de compras (PRODUCTOR)
   ms-compras:
     build: ./ms-compras
     depends_on:
@@ -76,7 +77,7 @@ services:
       DB_HOST: mysql-compras          # nombre del servicio (red interna de Docker)
       DB_NAME: compras_db
       DB_USER: compras_app
-      DB_PASSWORD: ${DB_PASSWORD:-clave-local-123}   # la misma que usa mysql-compras
+      DB_PASSWORD: ${DB_PASSWORD:-clave-local-123}
       ENTRA_ISSUER: ${ENTRA_ISSUER}
       ENTRA_JWKS_URI: ${ENTRA_JWKS_URI}
       ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
@@ -86,9 +87,28 @@ services:
     ports:
       - "8081:8081"
 
-  # -------------------------------------------------------------------
-  # SPRINT SEMANA 7: aquí se agrega "ms-resumenes" (puerto 8082)
-  # -------------------------------------------------------------------
+  # Microservicio de resúmenes (CONSUMIDOR)
+  ms-resumenes:
+    build: ./ms-resumenes
+    depends_on:
+      mysql-resumenes:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    environment:
+      DB_RESUMENES_HOST: mysql-resumenes
+      DB_RESUMENES_PORT: 3306          # dentro de Docker es 3306 (el 3307 es solo para tu Mac)
+      DB_RESUMENES_NAME: resumenes_db
+      DB_RESUMENES_USER: resumenes_app
+      DB_RESUMENES_PASSWORD: ${DB_RESUMENES_PASSWORD:-clave-local-456}
+      ENTRA_ISSUER: ${ENTRA_ISSUER}
+      ENTRA_JWKS_URI: ${ENTRA_JWKS_URI}
+      ENTRA_AUDIENCE: ${ENTRA_AUDIENCE}
+      RABBITMQ_HOST: rabbitmq
+      RABBITMQ_USER: ${RABBITMQ_USER}
+      RABBITMQ_PASSWORD: ${RABBITMQ_PASSWORD}
+    ports:
+      - "8082:8082"
 
 volumes:
   compras_data:

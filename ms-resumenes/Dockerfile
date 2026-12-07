@@ -16,4 +16,3 @@ COPY --from=build --chown=app:app /code/target/ms-resumenes-*.jar app.jar
 USER app
 EXPOSE 8082
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
-x
